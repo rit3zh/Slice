@@ -16,15 +16,24 @@ enum Wallpapers {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }()
 
-    /// A new project on a random wallpaper, exporting as the last export did.
+    /// A new project in the look and export settings saved as defaults. Without a saved look it's on a random
+    /// wallpaper; without saved export settings it exports as the last export did.
     static func newProject(name: String) throws -> (ProjectBundle, Project) {
         var (bundle, project) = try ProjectBundle.create(name: name)
         var changed = false
-        if let url = bundled.randomElement(), let image = try? bundle.importBackground(from: url) {
+        if let look = ProjectDefaults.storedLook {
+            project.style = look
+            changed = true
+        }
+        // A saved gradient stays a gradient; a saved image whose copy has gone falls back to a random wallpaper.
+        let wantsImage = project.style.backgroundImage != nil || ProjectDefaults.storedLook == nil
+        project.style.backgroundImage = nil
+        if wantsImage, let url = ProjectDefaults.storedBackground ?? bundled.randomElement(),
+           let image = try? bundle.importBackground(from: url) {
             project.style.backgroundImage = image
             changed = true
         }
-        if let export = ExportDefaults.last {
+        if let export = ProjectDefaults.storedExport ?? ExportDefaults.last {
             project.export = export
             changed = true
         }
