@@ -8,22 +8,32 @@
 #include <CoreImage/CoreImage.h>
 using namespace metal;
 
-// A press into the surface where the click lands: the picture under it sinks in (pinched towards the point and
-// faintly shaded, like a dent), then springs back. Nothing travels outward, so there are no rings.
-// `progress` runs 0...1 over the effect; `radius` and distances are in output pixels.
+// A liquid wave from the click: a soft crest runs outward, quick at first and slowing as it spreads, and bends the
+// picture as it passes (lifting what's on its inner slope like a lens). Red and blue ride the crest a little apart,
+// so bright edges pick up a warm fringe on one side and a cool one on the other. The crest's energy builds in the
+// first few frames and fades as it travels, so the picture is back to rest when the effect ends.
+// `progress` runs 0...1 over the effect; `reach`, `band`, `amplitude` and distances are in output pixels.
 //
 // Kept as .txt and compiled at runtime by CIKernel.kernels(withMetalString:): Xcode would otherwise build it into the
 // package's default.metallib without Core Image's linker flags, which fails.
-[[ stitchable ]] float4 clickPress(coreimage::sampler src, float2 origin, float progress, float radius, float depth,
-                                   coreimage::destination dest) {
+[[ stitchable ]] float4 clickWave(coreimage::sampler src, float2 origin, float progress, float reach, float band,
+                                  float amplitude, float dispersion, coreimage::destination dest) {
     float2 position = dest.coord();
     float2 offset = position - origin;
-    float r = length(offset) / radius;
+    float d = length(offset);
     float t = clamp(progress, 0.0, 1.0);
-    float press = t < 0.18 ? smoothstep(0.0, 0.18, t) : 1.0 - smoothstep(0.18, 1.0, t);
-    if (r >= 1.0 || press <= 0.0) return src.sample(src.transform(position));
-    float bowl = (1.0 - r * r) * (1.0 - r * r);
-    float4 color = src.sample(src.transform(origin + offset * (1.0 + depth * press * bowl)));
-    color.rgb *= 1.0 - 0.07 * press * bowl;
-    return color;
+    float front = reach * (1.0 - pow(1.0 - t, 2.4));
+    float x = (d - front) / band;
+    // Builds as the crest leaves the click (so what was clicked isn't blown up), then fades as it travels.
+    float energy = smoothstep(0.4 * band, 2.0 * band, front) * pow(1.0 - t, 1.6);
+    if (abs(x) > 3.0 || energy <= 0.0 || d < 1e-3) return src.sample(src.transform(position));
+
+    // Content on the crest is pushed outward. The push stays under the band's width, so the picture never folds.
+    float2 dir = offset / d;
+    float push = amplitude * energy * exp(-x * x) * smoothstep(0.0, 1.5 * band, d);
+    float spread = dispersion * energy;
+    float4 g = src.sample(src.transform(position - dir * push));
+    float r = src.sample(src.transform(position - dir * push * (1.0 - spread))).r;
+    float b = src.sample(src.transform(position - dir * push * (1.0 + spread))).b;
+    return float4(r, g.g, b, g.a);
 }
