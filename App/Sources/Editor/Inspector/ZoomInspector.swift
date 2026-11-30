@@ -23,6 +23,11 @@ struct ZoomInspector: View {
 
     private var isLens: Bool { block.kind == .liquidGlass }
 
+    /// The in / out time when the block doesn't set one: lenses get their own quick, scale-aware time.
+    private var defaultTransition: Double {
+        isLens ? block.defaultLensTransition : editor.project.style.zoomTransitionDuration
+    }
+
     var body: some View {
         let d = LensSettings()
         VStack(alignment: .leading, spacing: 18) {
@@ -70,12 +75,14 @@ struct ZoomInspector: View {
             PanelDivider()
             PanelSection("Motion") {
                 PanelSlider("Zoom in / out time",
-                            value: Binding(get: { block.transition ?? editor.project.style.zoomTransitionDuration },
+                            value: Binding(get: { block.transition ?? defaultTransition },
                                            set: { v in editor.updateZoomBlock(block.id) { $0.transition = v } }),
-                            in: 0 ... 2, default: editor.project.style.zoomTransitionDuration) { String(format: "%.1fs", $0) }
+                            in: 0 ... 2, default: defaultTransition) { String(format: "%.1fs", $0) }
                     .help("How long it takes to zoom in at the start and back out at the end")
-                MotionPicker(easing: bind(\.easing), curve: bind(\.curve),
-                             duration: block.transition ?? editor.project.style.zoomTransitionDuration)
+                if isLens {
+                    PanelNote("The glass springs in and out. The style below shapes its glide and the hand-off to a lens right after it.")
+                }
+                MotionPicker(easing: bind(\.easing), curve: bind(\.curve), duration: block.transition ?? defaultTransition)
             }
 
             if !isLens {
