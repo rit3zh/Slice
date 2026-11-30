@@ -30,9 +30,14 @@ struct InspectorView: View {
                         PanelDivider()
                         AndroidFrameSection(editor: editor)
                     }
+                    PanelDivider()
+                    DefaultsSection(editor: editor, kind: .look)
                 case .camera: CameraSection(editor: editor)
                 case .audio: AudioPanel(editor: editor)
-                case .output: OutputSection(editor: editor)
+                case .output:
+                    OutputSection(editor: editor)
+                    PanelDivider()
+                    DefaultsSection(editor: editor, kind: .export)
                 case .device3D: Device3DSection(editor: editor)
                 case .transcript, .subtitles: EmptyView()
                 }
