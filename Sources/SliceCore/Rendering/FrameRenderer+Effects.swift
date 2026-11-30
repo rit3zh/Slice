@@ -69,16 +69,20 @@ extension FrameRenderer {
         return scaleAlpha(placed, by: pow(1 - p, 1.6))
     }
 
-    static let liquidKernel = kernel("clickPress", in: "ClickRipple", label: "Click ripple")
+    static let liquidKernel = kernel("clickWave", in: "ClickRipple", label: "Click ripple")
 
     static var hasLiquidKernel: Bool { liquidKernel != nil }
 
+    /// A liquid wave that runs out from the click and bends the picture as it passes, with a little colour split on
+    /// its crest. Sizes are in screen points (`unit` output pixels each), so it reads the same at any export size.
     func liquidRipple(_ image: CIImage, at origin: CGPoint, progress: Double, unit: CGFloat) -> CIImage {
         guard let kernel = Self.liquidKernel else { return image }
-        let radius = 46 * unit
-        let extent = image.extent
-        let args: [Any] = [image, CIVector(x: origin.x, y: origin.y), Float(progress), Float(radius), Float(0.35)]
-        return kernel.apply(extent: extent, roiCallback: { _, r in r.insetBy(dx: -radius, dy: -radius) }, arguments: args) ?? image
+        let reach = 220 * unit, band = 34 * unit, amplitude = 14 * unit, dispersion: CGFloat = 0.35
+        let margin = amplitude * (1 + dispersion) + 2
+        let args: [Any] = [image, CIVector(x: origin.x, y: origin.y), Float(progress), Float(reach), Float(band),
+                           Float(amplitude), Float(dispersion)]
+        return kernel.apply(extent: image.extent, roiCallback: { _, r in r.insetBy(dx: -margin, dy: -margin) },
+                            arguments: args) ?? image
     }
 
     // MARK: - Liquid glass lens
@@ -116,12 +120,25 @@ extension FrameRenderer {
         let cornerRatio = blended(Self.lensCornerRatio)
         let squircle = blended { $0 == .squircle ? 1 : 0 }
         let exponent: Float = 4.5
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * e }
-        let center = CGPoint(x: mix(screen.rect.midX, focus.x), y: mix(screen.rect.midY, focus.y))
-        let radii = CGSize(width: mix(screen.rect.width / 2, rx), height: mix(screen.rect.height / 2, ry))
-        let corner = min(mix(screen.radius, ry * cornerRatio), radii.width, radii.height)
-        let weight = Float(squircle * e)
-        let strength = smoothstep(Double(e) / 0.45)
+        // An iris, like Screen Studio's loupe: the lens keeps its own shape and stays centred on the focus. Coming in
+        // it starts as a copy blown up just past the screen's farthest corner (seamless, since the magnification is
+        // ~1× then), and shrinks onto its resting size as the zoom builds; going out it opens back up past the
+        // edges. Only what's inside the lens is ever magnified, never the whole screen.
+        let rest = min(rx, ry)
+        let r = screen.rect
+        let reach = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
+                     CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
+            .map { hypot($0.x - focus.x, $0.y - focus.y) }.max() ?? rest
+        let cover = max((reach + rest * 0.5) / rest, 1)
+        let grow = CGFloat(pow(Double(cover), Double(1 - e)))
+        let center = focus
+        let radii = CGSize(width: rx * grow, height: ry * grow)
+        let corner = min(ry * cornerRatio * grow, radii.width, radii.height)
+        let weight = Float(squircle)
+        let strength = smoothstep(Double(e) / 0.25)
+        // The rim pulls content in by a share of the lens's radius; keep that pull the resting lens's size while
+        // the iris is open, so a big lens's edge bends the picture the same amount instead of smearing it.
+        let refraction = settings.refraction / Double(grow)
         let extent = CGRect(origin: .zero, size: output)
         let clean = magnified.cropped(to: extent).clampedToExtent()
 
@@ -147,7 +164,7 @@ extension FrameRenderer {
             ? clean.applyingGaussianBlur(sigma: settings.blur * 0.05 * Double(ry)).cropped(to: extent).clampedToExtent() : clean
         let args: [Any] = [under, clean, frosted, CIVector(x: center.x, y: center.y),
                            CIVector(x: radii.width, y: radii.height), Float(corner), weight, exponent, Float(min(rx, ry)),
-                           Float(strength), Float(settings.refraction), Float(settings.thickness), Float(settings.blur),
+                           Float(strength), Float(refraction), Float(settings.thickness), Float(settings.blur),
                            Float(settings.rim), Float(settings.dispersion), Float(min(max(settings.opacity, 0), 1))]
         return kernels.lens.apply(extent: image.extent, roiCallback: { i, r in i == 0 ? r : extent }, arguments: args) ?? image
     }
