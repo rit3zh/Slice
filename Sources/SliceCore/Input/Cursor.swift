@@ -170,7 +170,7 @@ public enum ClickEffect: String, Codable, CaseIterable {
         switch self {
         case .none: 0
         case .ripple: 0.55
-        case .liquid: 0.6
+        case .liquid: 0.65
         }
     }
 }
