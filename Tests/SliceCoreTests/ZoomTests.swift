@@ -94,7 +94,7 @@ final class ZoomTests: XCTestCase {
         let scene = RenderScene(project: p, output: out, cursor: CursorTrack(project: p, logs: [:]))
         XCTAssertNil(scene.lens(at: 1.9))
         XCTAssertNil(scene.lens(at: 6.1))
-        XCTAssertLessThan(scene.lens(at: 2.1)!.appear, 0.5)
+        XCTAssertLessThan(scene.lens(at: 2.05)!.appear, 0.5)
         XCTAssertEqual(scene.lens(at: 4)!.appear, 1, accuracy: 1e-9)
         XCTAssertGreaterThan(scene.lens(at: 2.2)!.appear, 0.3)
         XCTAssertLessThan(scene.lens(at: 2.2)!.appear, 0.9)
@@ -113,7 +113,6 @@ final class ZoomTests: XCTestCase {
 
     func testAttachedLensesFlowIntoEachOther() {
         var p = project()
-        p.style.zoomTransitionDuration = 0.5
         var a = ZoomBlock(start: 2, end: 5, scale: 2, focus: CGPoint(x: 0.2, y: 0.5), kind: .liquidGlass)
         var b = ZoomBlock(start: 5, end: 8, scale: 3, focus: CGPoint(x: 0.8, y: 0.5), kind: .liquidGlass)
         var c = ZoomBlock(start: 8, end: 11, scale: 2, focus: CGPoint(x: 0.5, y: 0.3), kind: .liquidGlass)
@@ -122,6 +121,7 @@ final class ZoomTests: XCTestCase {
         b.lens.size = 0.3
         c.lens.shape = .pill
         a.easing = .linear; b.easing = .linear; c.easing = .linear
+        a.transition = 0.5; b.transition = 0.5; c.transition = 0.5
         p.zoomBlocks = [c, a, b]
         let scene = RenderScene(project: p, output: out, cursor: CursorTrack(project: p, logs: [:]))
         for t in Array(stride(from: 4.6, through: 5.6, by: 0.05)) + Array(stride(from: 7.6, through: 8.6, by: 0.05)) {
@@ -279,9 +279,9 @@ final class ZoomTests: XCTestCase {
             return (0 ..< w).filter { x in abs(Int(a[(row * w + x) * 4]) - Int(b[(row * w + x) * 4])) > 40 }.count
         }
         let plain = try pixels(1)
-        XCTAssertLessThan(changed(try pixels(2.01), plain, row: 540), 20)
+        XCTAssertLessThan(changed(try pixels(2.002), plain, row: 540), 20)
         let settled = changed(try pixels(5), plain, row: 540)
-        XCTAssertGreaterThan(changed(try pixels(2.4), plain, row: 540), settled + 200)
-        XCTAssertLessThan(changed(try pixels(7.995), plain, row: 540), 20)
+        XCTAssertGreaterThan(changed(try pixels(2.15), plain, row: 540), settled + 200)
+        XCTAssertLessThan(changed(try pixels(7.999), plain, row: 540), 20)
     }
 }
