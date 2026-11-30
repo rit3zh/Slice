@@ -235,6 +235,11 @@ public struct ZoomBlock: Codable, Equatable, Identifiable {
 
     public func ease(_ x: Double) -> Double { easing == .custom ? curve(x) : easing(x) }
 
+    /// How long a glass lens takes to come in and go out when the block doesn't set its own time. OpenScreen's
+    /// shape (a floor plus a share of the log of the scale, since a zoom reads as a ratio), at about 60% of its
+    /// pace so the glass feels quick: 0.4s at 1.2×, 0.5s at 2×, 0.7s at 4×.
+    public var defaultLensTransition: Double { 0.35 + 0.25 * log(max(scale, 1)) }
+
     public func target(progress: Double) -> CGPoint {
         guard let end = endFocus else { return focus }
         return CGPoint(x: focus.x + (end.x - focus.x) * progress, y: focus.y + (end.y - focus.y) * progress)
