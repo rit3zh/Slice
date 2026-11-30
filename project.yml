@@ -61,8 +61,8 @@ targets:
       properties:
         CFBundleDisplayName: Slice
         CFBundleName: Slice
-        CFBundleShortVersionString: "0.2.8"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "0.2.9"
+        CFBundleVersion: "11"
         LSApplicationCategoryType: public.app-category.video
         NSCameraUsageDescription: Slice records your camera alongside your screen.
         NSMicrophoneUsageDescription: Slice records your voice alongside your screen.
