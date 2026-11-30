@@ -22,10 +22,16 @@ extension FrameRenderer {
         let viewShutter = style.motionBlur ? style.motionBlurAmount / 60 : 0
         let cursor = scene.project.cursor
         let press = cursor.clickPress ? cursor.pressScale(ages: scene.clicks(at: t, lasting: cursor.clickPressDuration).map(\.age)) : 1
+        // The liquid wave bends the screen under the pointer, which stays crisp on top; the ring is drawn over it.
+        let waveUnder = cursor.clickEffect == .liquid
+        if waveUnder {
+            image = clickEffects(on: image, scene: scene, time: t, geometry: g, view: views[0], output: out, canvas: canvas)
+        }
         if let pointer, let layer = cursorLayer(pointer, geometry: g, views: views, viewShutter: viewShutter,
                                                 settings: cursor, press: CGFloat(press), output: out, canvas: canvas) {
             image = layer.composited(over: image)
         }
+        if waveUnder { return image }
         return clickEffects(on: image, scene: scene, time: t, geometry: g, view: views[0], output: out, canvas: canvas)
     }
 
