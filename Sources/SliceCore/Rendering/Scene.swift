@@ -212,10 +212,23 @@ public struct RenderScene {
         let transition = lensTransition(b)
         let fromStart = joinedBefore ? Double.infinity : t - b.start
         let fromEnd = joinedAfter ? Double.infinity : b.end - t
-        let p = transition > 0.001 ? min(max(min(fromStart, fromEnd) / transition, 0), 1) : 1
-        guard p > 0 else { return nil }
-        let zoom = b.ease(p)
-        let glass = b.ease(min(p / Self.lensGlassPart, 1))
+        // OpenScreen's zoom envelope: a critically damped spring both ways. Going in it starts at rest and lands
+        // softly; coming out it runs the same spring forwards (not reversed), so the glass lets go at once and
+        // settles back onto the screen instead of lingering and then snapping away.
+        let zoom: Double, glass: Double
+        if transition <= 0.001 || min(fromStart, fromEnd) >= transition {
+            zoom = 1; glass = 1
+        } else if fromStart <= fromEnd {
+            let u = fromStart / transition
+            guard u > 0 else { return nil }
+            zoom = Self.lensSpring(u)
+            glass = Self.lensSpring(u / Self.lensGlassPart)
+        } else {
+            let u = 1 - fromEnd / transition
+            guard u < 1 else { return nil }
+            zoom = 1 - Self.lensSpring(u)
+            glass = zoom
+        }
         let center = Self.aim(of: b, at: t, cursor: cursor, settle: transition)
         let own = LensState(center: center, magnification: pow(max(b.scale, 1), zoom), appear: glass, settings: b.lens)
         guard joinedBefore, transition > 0.001, t - b.start < transition,
@@ -224,8 +237,17 @@ public struct RenderScene {
     }
 
     func lensTransition(_ b: ZoomBlock) -> Double {
-        min(max(b.transition ?? project.style.zoomTransitionDuration, 0), (b.end - b.start) / 2)
+        min(max(b.transition ?? b.defaultLensTransition, 0), (b.end - b.start) / 2)
     }
+
+    /// OpenScreen's `ease_spring`: a critically damped spring rescaled to land exactly on 1 at the end of the
+    /// window. Zero speed at the start, no overshoot, and at rest (within 1.5% of its peak speed) when it ends.
+    static func lensSpring(_ x: Double) -> Double {
+        let w = lensSpringOmegaT, v = w * min(max(x, 0), 1)
+        return (1 - (1 + v) * exp(-v)) / (1 - (1 + w) * exp(-w))
+    }
+
+    static let lensSpringOmegaT = 7.0
 
     static func attached(_ a: ZoomBlock, _ b: ZoomBlock) -> Bool { b.start - a.end < lensJoinTolerance }
 
